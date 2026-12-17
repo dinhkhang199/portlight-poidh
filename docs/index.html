@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#fbf8ef"><meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://gateway.pinata.cloud https://dweb.link https://ipfs.io; base-uri 'none'; form-action 'none'; object-src 'none'">
+<title>Portlight · poidh for smart accounts</title><meta name="description" content="Verify a poidh draft, fund it from your MetaMask smart account on Base and check where the winning NFT lands.">
+<meta property="og:title" content="Portlight · poidh for smart accounts"><meta property="og:type" content="website"><meta property="og:url" content="https://dinhkhang199.github.io/portlight-poidh/"><meta property="og:description" content="A direct route from public draft to winning claim NFT on Base."><meta property="og:image" content="https://dinhkhang199.github.io/portlight-poidh/share.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="port.css"><link rel="icon" href="mark.svg"><script type="module" src="app.js"></script></head>
+<body><header><nav><a class="brand" href="./"><img alt="" src="mark.svg" width="40" height="40">Portlight</a><span class="network"><i></i> Base</span>
+<a class="source" href="https://github.com/dinhkhang199/portlight-poidh" target="_blank" rel="noopener">Source ↗</a>
+<button id="connect" class="dark">Connect wallet</button></nav></header>
+<main>
+<section class="hero"><div><div class="eyebrow"><b></b> poidh &nbsp; / &nbsp; smart accounts</div><h1>Bring your bounty<br>to <em>Base.</em></h1>
+<p>Start with a poidh draft. Fund it from your MetaMask smart account and receive the winning NFT at the same address.</p></div><img alt="" src="coast.svg"></section>
+<section class="desk">
+<div class="tabs" role="group" aria-label="Workspace"><button id="new" aria-pressed="true">New bounty</button><button id="active" aria-pressed="false">Manage</button><button id="proof" aria-pressed="false">See the proof</button></div>
+<div class="panel">
+<div id="status" role="status" hidden></div>
+<div id="create">
+<div class="row"><label for="url">Public draft link</label><button class="link" id="example">Load example ↙</button></div>
+<form id="import" class="field"><input id="url" type="url" placeholder="https://poidh.xyz/d/…" autocomplete="off" required><button>Review draft →</button></form>
+<div id="ticket" hidden><div class="row"><span class="tag" id="kind"></span><a id="original" target="_blank" rel="noopener">Original ↗</a></div>
+<h2 id="title"></h2><details id="brief"><summary>Read full brief</summary><div class="body" id="text"></div></details>
+<div class="amounts"><div>Escrow deposit<strong id="amount"></strong></div><div>Winner after 2.5%<strong id="net"></strong></div><div>Claim NFT<strong>Your wallet</strong></div></div>
+<button id="fund" class="wide">Connect to fund</button></div>
+<p class="hint">Base drafts only · EIP-7702 already enabled · You review every transaction.</p>
+</div>
+<div id="manage" hidden>
+<label for="number">On-chain bounty ID</label>
+<form id="lookup" class="field"><input id="number" type="text" inputmode="numeric" pattern="[0-9]{1,19}" required placeholder="Contract ID, e.g. 622"><button>Inspect →</button></form>
+<p class="hint">Use the ID from the creation event. The number on the poidh website can differ.</p>
+<div id="saved"></div><div id="overview"></div><div id="claims"></div>
+</div>
+<div id="story" hidden><span class="tag">Local fork · No real ETH</span><h2>Where the NFT lands</h2>
+<p>poidh V3 requires the creator to send the transaction directly. An existing MetaMask EIP-7702 account can do that while keeping its smart account code.</p>
+<ol><li>We verify the account, protocol and draft before funding.</li><li>The contract holds each claim NFT until you accept a claim or settle a vote.</li><li>Portlight reads the NFT owner and checks it against your issuing address.</li></ol>
+<p>See the <a href="./proof.txt" target="_blank" rel="noopener">local fork transcript ↗</a> for a solo bounty, an open bounty and a contributor vote. These were isolated tests with simulated ETH.</p>
+<p>Requires an existing supported delegation and direct transactions on Base. Safe, ordinary accounts and bundled calls are unsupported. This independent interface never requests wallet upgrades, spending allowances or private keys.</p></div>
+</div></section>
+<footer><a href="https://poidh.xyz/base/bounty/1608" target="_blank" rel="noopener">Built for poidh #1608 ↗</a><span>Open source · Built with OpenAI Codex</span><a href="https://basescan.org/address/0x5555fa783936c260f77385b4e153b9725fef1719" target="_blank" rel="noopener">V3 contract ↗</a></footer>
+</main>
+<dialog id="review"><span class="tag">Base mainnet · Real transaction</span><h2>Check before signing</h2><div id="reviewBody" class="body"></div><p>Check the recipient, value and network fee in your wallet. An accepted winner cannot be changed.</p><div class="row"><button id="back" class="link">Go back</button><button id="send">Open wallet →</button></div></dialog>
+<noscript>JavaScript is needed to verify draft content and interact with your wallet.</noscript></body></html>
