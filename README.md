@@ -20,6 +20,8 @@ There is no intermediary wallet, signing server, proxy contract, module or relay
 
 ## Walkthrough
 
+[View a screenshot of the live draft review](proof.png)
+
 1. Paste a public poidh draft URL. Review the full brief, open or solo setting, ETH amount and expected winner credit at the current 2.5% protocol fee. Anyone can publish a draft. Its content hash verifies bytes only.
 2. Connect on Base. The client checks the account code, delegate, V3 code and collection. Review the simulation and the wallet's recipient, network, value and fee. Funding commits real ETH to public escrow. **Go back** sends nothing.
 3. Save the on-chain bounty ID decoded from the creation event. This can differ from the website ID. Under **Manage**, select a recent bounty or enter its contract ID. The newest ten claims are shown. Use **Find claim** for any older contract claim ID. Review the linked NFT, claim text and supporting evidence independently.
