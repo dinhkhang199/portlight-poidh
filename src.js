@@ -1,6 +1,6 @@
 import {createPublicClient, custom, formatEther, getAddress, isHash} from 'viem'
 import {base} from 'viem/chains'
-import {address, nft, zero, same, need, sample, loadDraft, read, verify, snapshot, owner, prepare, eventId} from './protocol.js'
+import {address, nft, zero, same, need, sample, loadDraft, read, verifyAccount, snapshot, owner, prepare, eventId} from './protocol.js'
 
 const $ = id => document.getElementById(id)
 const put = (id, text) => { $(id).textContent = text }
@@ -32,7 +32,7 @@ async function run(fn) {
   if (busy) return
   busy = true
   const controls = document.querySelectorAll('button, input')
-  for (const c of controls) c.disabled = true
+  for (const c of controls) if (!c.closest('#picker')) c.disabled = true
   try {
     await fn()
   } catch (e) {
@@ -58,28 +58,65 @@ function disconnect() {
   for (const id of ['saved','overview','claims']) put(id, '')
   notice('Wallet or network changed. Reconnect on Base to continue.', true)
 }
+// Wallet metadata is for display only. Account checks use Base code.
 const providers = new Map()
-window.addEventListener('eip6963:announceProvider', e => {
-  if (e.detail?.info?.rdns === 'io.metamask') providers.set(e.detail.info.uuid, e.detail.provider)
+window.addEventListener('eip6963:announceProvider', ({detail}) => {
+  const provider = detail?.provider
+  if (typeof provider?.request !== 'function' || providers.has(provider) || providers.size >= 32) return
+  const label = value => typeof value === 'string' ? clean(value).trim().slice(0, 64) : ''
+  providers.set(provider, {name:label(detail.info?.name) || 'Browser wallet', domain:label(detail.info?.rdns)})
 })
 window.dispatchEvent(new Event('eip6963:requestProvider'))
+
+function chooseProvider() {
+  const options = new Map(providers)
+  if (!options.size) {
+    const injected = window.ethereum
+    const legacy = Array.isArray(injected?.providers) && injected.providers.length ? injected.providers : [injected]
+    for (const item of legacy.slice(0,32)) {
+      if (typeof item?.request === 'function') options.set(item, {name:'Browser wallet', domain:''})
+    }
+  }
+  need(options.size, 'Open in a wallet browser on Base. You can review drafts without a wallet.')
+  const modal = $('picker')
+  const list = $('wallets')
+  put('wallets', '')
+  return new Promise(resolve => {
+    let chosen
+    for (const [provider, info] of options) {
+      const item = newNode('button', info.name, list)
+      newNode('small', info.domain || 'Injected provider ' + list.childElementCount, item)
+      item.onclick = () => { chosen = provider; modal.close() }
+    }
+    modal.onclose = () => {
+      modal.onclose = null
+      put('wallets', '')
+      resolve(chosen)
+    }
+    modal.showModal()
+  })
+}
+$('dismiss').onclick = () => $('picker').close()
 const seen = new WeakSet()
 async function connect() {
   need(window.top === window.self, 'Open Portlight in its own tab.')
-  need(providers.size <= 1, 'Multiple MetaMask providers detected. Enable only one.')
-  const provider = providers.values().next().value || window.ethereum
-  need(provider?.request, 'Open this page with MetaMask on Base. You can review drafts without a wallet.')
+  const provider = await chooseProvider()
+  if (!provider) return
   const [a] = await provider.request({method:'eth_requestAccounts'})
+  need(a, 'Choose an account in your wallet.')
   const client = createPublicClient({chain:base, transport:custom(provider, {retryCount:0}), cacheTime:0})
-  const account = await verify(client, getAddress(a))
+  const {account, model} = await verifyAccount(client, getAddress(a))
+  const [selected] = await provider.request({method:'eth_accounts'})
+  need(same(account, selected) && await client.getChainId() === 8453, 'Account or network changed. Connect again.')
   if (!seen.has(provider)) {
-    for (const ev of ['chainChanged','accountsChanged','disconnect']) provider.on?.(ev, disconnect)
+    const reset = () => { if (wallet?.provider === provider) disconnect() }
+    for (const ev of ['chainChanged','accountsChanged','disconnect']) provider.on?.(ev, reset)
     seen.add(provider)
   }
-  wallet = {account, client, provider}
+  wallet = {account, client, provider, model}
   put('connect', short(account) + ' · Disconnect')
   put('fund', 'Review funding →')
-  notice('Supported smart account on Base · ' + account)
+  notice(model.name + ' account on Base · ' + account)
   return wallet
 }
 async function check(w) {
@@ -109,7 +146,7 @@ onClick('proof', () => show('proof'))
 onClick('active', async () => { show('active'); if (wallet) await recent() })
 onClick('connect', async () => {
   if (wallet) { disconnect(); notice('Disconnected from this page.'); return }
-  await connect()
+  if (!await connect()) return
   if (!$('manage').hidden) await recent()
 })
 onClick('fund', async () => {
@@ -129,7 +166,7 @@ async function recent() {
 }
 $('lookup').onsubmit = e => {
   e.preventDefault()
-  run(async () => { if (!wallet) await connect(); await inspect(BigInt($('number').value)) })
+  run(async () => { if (!wallet && !await connect()) return; await inspect(BigInt($('number').value)) })
 }
 async function inspect(id) {
   const w = wallet
@@ -205,8 +242,9 @@ async function review(action) {
   notice('Simulating on Base…')
   const plan = await prepare(w.client, w.account, action)
   await check(w)
+  need(plan.model === w.model, 'Account implementation changed. Disconnect and reconnect.')
   const {method,line,gas,tx} = plan
-  put('reviewBody', ['From ' + w.account, 'To poidh V3 ' + address, 'Method ' + method, 'Send ' + eth(BigInt(tx.value)) + ' plus gas', 'Estimated gas units ' + gas, clean(line), action.draft?.description || ''].join('\n\n'))
+  put('reviewBody', ['From ' + w.account, 'Account code · ' + w.model.name + ' at ' + w.model.address, 'To poidh V3 ' + address, 'Method ' + method, 'Send ' + eth(BigInt(tx.value)) + ' plus gas', 'Estimated gas units ' + gas, clean(line), action.draft?.description || ''].join('\n\n'))
   pending = {plan, action, w}
   notice()
   $('review').showModal()
@@ -219,7 +257,7 @@ onClick('send', async () => {
   notice('Checking wallet and simulation again…')
   const current = await prepare(w.client,w.account,action)
   await check(w)
-  need(current.line === plan.line && JSON.stringify(current.tx) === JSON.stringify(plan.tx), 'The proposed action changed. Review again.')
+  need(current.model === plan.model && current.line === plan.line && JSON.stringify(current.tx) === JSON.stringify(plan.tx), 'The proposed action changed. Review again.')
   need(wallet === w && !lastHash,'Account changed or transaction pending.')
   const hash = await w.provider.request({method:'eth_sendTransaction',params:[{...current.tx,chainId:'0x2105'}]})
   need(isHash(hash),'Unexpected wallet response. Check activity before retrying.')

@@ -2,7 +2,7 @@
 
 [Open Portlight](https://dinhkhang199.github.io/portlight-poidh/) · [poidh #1608](https://poidh.xyz/base/bounty/1608) · [Local fork results](docs/proof.txt)
 
-Portlight lets a MetaMask smart account fund an existing Base draft, review claims and verify where the winning NFT went. Try **Load example** without connecting a wallet. The example is the [public draft from the challenge](https://poidh.xyz/d/bafkreibk5inddzrd6obxrrc4jlih3icpdsoperai7w3a2upak72fhjkgkm). Its 0.004 ETH amount is real if you choose to fund it. Reading it is free.
+Portlight lets a supported EIP-7702 smart account fund an existing Base draft, review claims and verify where the winning NFT went. Try **Load example** without connecting a wallet. The example is the [public draft from the challenge](https://poidh.xyz/d/bafkreibk5inddzrd6obxrrc4jlih3icpdsoperai7w3a2upak72fhjkgkm). Its 0.004 ETH amount is real if you choose to fund it. Reading it is free.
 
 ![Portlight lighthouse and wordmark](docs/share.png)
 
@@ -12,11 +12,19 @@ The [unchanged poidh V3 deployment](https://base.blockscout.com/address/0x5555fa
 
 | Component | Role |
 | --- | --- |
-| [MetaMask EIP7702StatelessDeleGator](https://base.blockscout.com/address/0x63c0c19a282a1b52b07dd5a65b58948a07dae32b?tab=contract) | The connected address must already carry the exact delegation marker. The implementation runtime is pinned. |
+| [MetaMask EIP7702StatelessDeleGator](https://base.blockscout.com/address/0x63c0c19a282a1b52b07dd5a65b58948a07dae32b?tab=contract) | An account already delegated to MetaMask’s stateless implementation can send directly. |
+| [AmbireAccount7702](https://base.blockscout.com/address/0x5a7fc11397e9a8ad41bf10bf13f22b0a63f96f6d?tab=contract) | [Ambire’s deployment](https://github.com/AmbireTech/ambire-common/blob/c714536a2f6825f69f153be13924c5f15fcb7900/src/consts/deploy.ts) supports the same issuing address throughout settlement. |
+| [Uniswap CaliburEntry](https://base.blockscout.com/address/0x000000005c84f8fd50b21cac312528a64437030e?tab=contract) | [Calibur v1.1.0 on Base](https://github.com/Uniswap/calibur/blob/3f16977e8846256ffce234e99f27d8a47c8e772e/README.md#deployment-addresses) receives the NFT at the delegated address. |
 | [V3](https://basescan.org/address/0x5555fa783936c260f77385b4e153b9725fef1719) | Receives ETH directly and records the smart account as issuer. Holds the claim NFT pending resolution. |
 | [Claim NFT](https://basescan.org/address/0x27e117cc9a8da363442e7bd0618939e3eeeacf6a) | V3 transfers token ID equal to the accepted claim ID to the issuer. Portlight checks ownerOf against the issuer after settlement. |
 
-There is no intermediary wallet, signing server, proxy contract, module or relayer. The user selects an account and confirms each direct transaction with the wallet. The app requests no upgrade, signature delegation, asset allowance or secret. A bundled call through a different transaction origin cannot create a bounty. Ordinary accounts, Safe and other smart account implementations are outside this version's scope. Use a wallet that can send direct transactions from an already upgraded account.
+## Choose an existing account
+
+Portlight lists [EIP-6963](https://eips.ethereum.org/EIPS/eip-6963) browser wallets. Older browsers can use an injected EIP-1193 provider if discovery returns no wallets. Only the provider you choose receives a connection request. A provider can misrepresent its name or domain. Verify which extension opens. You can cancel before sharing an address.
+
+The extension name does not determine compatibility. Portlight reads the exact delegation marker, then checks the SHA-256 of the implementation bytecode against the [three pinned deployments](protocol.js). The app checks again before sending and rejects a changed implementation. A provider must support direct transactions from the account itself, including paying gas on Base. For example, an account that can only send through a bundler cannot create a bounty here.
+
+There is no intermediary wallet, signing server, proxy contract, module or relayer. The user selects an account and confirms each direct transaction with the wallet. The app requests no upgrade, signature delegation, asset allowance or secret. A bundled call through a different transaction origin cannot create a bounty. Ordinary accounts, contract-only Safe accounts and unrecognized delegations are outside this version’s scope. Use a wallet that can send direct transactions from an already upgraded account.
 
 ## Walkthrough
 
@@ -45,15 +53,17 @@ Open http://127.0.0.1:8080. GitHub Pages serves the committed docs directory. Th
 
 Install [Foundry Anvil](https://getfoundry.sh/anvil/) with Prague support, make the binary available on PATH or set ANVIL_BIN, then run `npm run proof`. If the public RPC cannot serve historical Base state, set BASE_READ_RPC to a trusted archive endpoint. BASE_FORK_BLOCK defaults to 71520637. IDs in a newer fork can differ.
 
-The test starts a loopback-only Anvil fork. It creates fresh test keys in memory, gives them simulated balances and signs a real EIP-7702 authorization **on that local fork only**. It deploys no replacement code to the protocol. It checks creator identity, draft fields, rejection of a wrong claim and early resolution, escrow, winner credit, final token ownership and retained account code. The [recorded run](docs/proof.txt) used the following local IDs.
+The test starts a loopback-only Anvil fork. It repeats each path for all three implementations. It creates fresh test keys in memory, gives them simulated balances and signs a real EIP-7702 authorization **on that local fork only**. It deploys no replacement code to the protocol. It checks creator identity, draft fields, rejection of a wrong claim and early resolution, escrow, winner credit, final token ownership and retained account code. The [recorded run](docs/proof.txt) used the following local IDs.
 
-| Case | Bounty | NFT | Simulated winner credit |
-| --- | ---: | ---: | ---: |
-| Open with one funder | 624 | 5459 | 0.0039 ETH |
-| Solo | 625 | 5460 | 0.0039 ETH |
-| Open with a second funder and a passing vote | 626 | 5461 | 0.0078 ETH |
+| Base implementation | Open bounty / NFT | Solo bounty / NFT | Contributor vote / NFT |
+| --- | --- | --- | --- |
+| MetaMask | 624 / 5459 | 625 / 5460 | 626 / 5461 |
+| Ambire | 627 / 5462 | 628 / 5463 | 629 / 5464 |
+| Uniswap Calibur | 630 / 5465 | 631 / 5466 | 632 / 5467 |
 
-All three NFTs ended in the same delegated test account. Those transaction hashes exist only on the fork. The separate browser test used a local EIP-1193 stand-in. A funded mainnet run with a live wallet extension has not been performed.
+Each of the nine NFTs reached the issuing test account. Each single-funder case credited the winner 0.0039 simulated ETH. Each contributor vote credited 0.0078 simulated ETH. The transaction hashes and IDs refer only to this local fork. No live wallet extension was used.
+
+A separate browser exercise used an injected test provider with Calibur code on a local fork. It checked cancellation, creation, confirmation and NFT ownership. A three-provider test checked that canceling sent zero requests, only the selected provider received requests and a wrong network stopped the flow. These tests establish protocol compatibility. Wallet applications can route transactions differently.
 
 ## Trust and limits
 

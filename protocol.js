@@ -4,7 +4,19 @@ export const address='0x5555fa783936c260f77385b4e153b9725fef1719'
 export const delegate='0x63c0c19a282a1b52b07dd5a65b58948a07dae32b'
 export const nft='0x27e117cc9a8da363442e7bd0618939e3eeeacf6a'
 export const sample='bafkreibk5inddzrd6obxrrc4jlih3icpdsoperai7w3a2upak72fhjkgkm'
-export const marker='0xef0100'+delegate.slice(2)
+export const accounts = Object.freeze([
+  ['MetaMask', delegate, '4353bc53e63ffaeeba7293af252a0bcef724a1c0419c5ed63298fa0788067d67'],
+  ['Ambire', '0x5a7fc11397e9a8ad41bf10bf13f22b0a63f96f6d', 'fdadb553cb1e210742e748822cf295f7baab01373ddc3ab79c026b9c710f25a4'],
+  ['Uniswap Calibur', '0x000000005c84f8fd50b21cac312528a64437030e', '91d278eed4489e727fa971fa851c88cb28a62504d48c0e15b3c9af9df7fbbc74']
+].map(([name, address, hash]) => Object.freeze({
+  name, address, hash: '0x' + hash, marker: '0xef0100' + address.slice(2)
+})))
+export const marker = accounts[0].marker
+export function identify(code) {
+  const model = accounts.find(item => same(item.marker, code))
+  need(model, 'Use an existing MetaMask, Ambire or Uniswap Calibur EIP-7702 account on Base. Portlight cannot upgrade wallets.')
+  return model
+}
 export const zero='0x0000000000000000000000000000000000000000'
 export const same=(a,b)=>a && b && a.toLowerCase()===b.toLowerCase()
 export function need(ok,message){if(!ok)throw new Error(message)}
@@ -48,13 +60,18 @@ export async function loadDraft(input){
  throw new Error('No gateway returned a matching draft. Check the link and try again.')
 }
 export const read=(client,fn,...args)=>client.readContract({address,abi,functionName:fn,args})
-export async function verify(client,account){
- need(await client.getChainId()===8453,'Switch your wallet to Base mainnet.')
- const [code,app,implementation,collection]=await Promise.all([account,address,delegate].map(address=>client.getCode({address})).concat(read(client,'poidhNft')))
- need(same(code,marker),'Use a MetaMask account already upgraded to the supported 7702 implementation on Base. This app never upgrades wallets.')
- need(app && sha256(app)==='0x3fb4dc169d3cc6224dbf3b5e5edd04081d25bf2f3b150427b1bba59999843376' && same(collection,nft),'Unexpected poidh deployment.')
- need(implementation && sha256(implementation)==='0x4353bc53e63ffaeeba7293af252a0bcef724a1c0419c5ed63298fa0788067d67','Unexpected wallet implementation.')
- return getAddress(account)
+export async function verifyAccount(client, account) {
+  need(await client.getChainId() === 8453, 'Switch your wallet to Base mainnet.')
+  const model = identify(await client.getCode({address:account}))
+  const [app, implementation, collection] = await Promise.all([
+    client.getCode({address}), client.getCode({address:model.address}), read(client, 'poidhNft')
+  ])
+  need(app && sha256(app) === '0x3fb4dc169d3cc6224dbf3b5e5edd04081d25bf2f3b150427b1bba59999843376' && same(collection,nft), 'Unexpected poidh deployment.')
+  need(implementation && sha256(implementation) === model.hash, 'Unexpected wallet implementation.')
+  return {account:getAddress(account), model}
+}
+export async function verify(client, account) {
+  return (await verifyAccount(client, account)).account
 }
 export async function snapshot(client,id){
  const [b,shared,vote,tracker]=await Promise.all(['bounties','everHadExternalContributor','bountyCurrentVotingClaim','bountyVotingTracker'].map(key=>read(client,key,id)))
@@ -65,7 +82,7 @@ export async function owner(client,id){
  return client.readContract({address:nft,abi:parseAbi(['function ownerOf(uint256) view returns (address)']),functionName:'ownerOf',args:[id]})
 }
 export async function prepare(client,account,action){
- await verify(client,account)
+ const {model}=await verifyAccount(client,account)
  let method,args,value=0n,line
  if(action.draft){
   const d=action.draft
@@ -91,7 +108,7 @@ export async function prepare(client,account,action){
  const tx={account,to:address,value,data}
  await client.call(tx)
  const gas=await client.estimateGas(tx)
- return {method,line,gas,tx:{from:account,to:address,value:toHex(value),data}}
+ return {method,line,gas,model,tx:{from:account,to:address,value:toHex(value),data}}
 }
 export function eventId(receipt,eventName,issuer){
  need(receipt.status==='success','Transaction reverted.')

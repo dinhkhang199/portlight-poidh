@@ -2,7 +2,7 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import {parseEther} from 'viem'
-import {cidFrom, sample, checkedDraft, verify, eventId, prepare, marker, address} from '../protocol.js'
+import {cidFrom, sample, checkedDraft, verify, eventId, prepare, marker, address, accounts, identify, verifyAccount} from '../protocol.js'
 
 const url = 'https://poidh.xyz/d/' + sample
 const bytes = fs.readFileSync(new URL('../docs/sample.json',import.meta.url))
@@ -36,4 +36,35 @@ test('wrong account code or protocol code prevents simulation', async () => {
 test('missing or failed event cannot identify a created bounty', () => {
   assert.throws(() => eventId({status:'reverted'},'BountyCreated',address),/reverted/)
   assert.throws(() => eventId({status:'success',logs:[]},'BountyCreated',address),/Event not found/)
+})
+
+test('three distinct exact Base implementation markers', () => {
+  assert.equal(new Set(accounts.map(m => m.address)).size, 3)
+  for (const m of accounts) {
+    assert.match(m.marker, /^0xef0100[0-9a-f]{40}$/)
+    assert.equal(identify(m.marker.toUpperCase()), m)
+    assert.throws(() => identify(m.marker+'00'))
+    assert.throws(() => identify(m.marker.slice(0,-2)))
+  }
+  for (const code of ['0x', '0xef0100'+'0'.repeat(40), '0x60006000', null]) assert.throws(() => identify(code))
+})
+test('an unknown delegation cannot trigger another contract read', async () => {
+  const calls = []
+  await assert.rejects(verifyAccount({
+    getChainId:async()=>8453,
+    getCode:async ({address})=>{calls.push(address);return '0xef0100'+'9'.repeat(40)}
+  },address), /existing/)
+  assert.deepEqual(calls,[address])
+})
+test('checks only the matching implementation and the protocol', async () => {
+  for (const m of accounts) {
+    const calls = []
+    const me = '0x'+'5'.repeat(40)
+    const client = {
+      getChainId:async()=>8453, readContract:async()=>address,
+      getCode:async ({address})=>{calls.push(address);return address===me ? m.marker : '0x00'}
+    }
+    await assert.rejects(verifyAccount(client,me), /poidh deployment/)
+    assert.deepEqual(calls,[me,address,m.address])
+  }
 })

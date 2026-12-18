@@ -8,3 +8,9 @@
 @media(max-width:640px){.hero h1{font-size:7.9vw}.hero img{width:36%;right:-1px;top:52px}nav .dark{max-width:39%;overflow-wrap:anywhere}}
 @media(max-width:365px){nav .network{display:none}.tabs button{font-size:12px}}
 @media(prefers-reduced-motion:reduce){button{transition:none}}
+
+#picker{max-width:min(490px,92vw)}
+#wallets{display:grid;gap:9px;margin:18px 0;max-height:40vh;overflow:auto}
+#wallets button{display:block;width:100%;text-align:left;white-space:normal;overflow-wrap:anywhere;background:#123e4a;color:white;line-height:1.35;padding:14px 17px}
+#wallets button:hover,#wallets button:focus-visible{background:#226663}
+#wallets small{display:block;margin-top:4px;font-weight:400;font-size:13px;color:#e4f1ef}
